@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>留言板原型（隱藏開發者模式）</title>
+  <title>留言板原型（完整版）</title>
   <style>
     :root { --bg:#f5f6f8; --card:#fff; --text:#1f2937; --muted:#6b7280; --primary:#2563eb; --danger:#dc2626; --border:#e5e7eb; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif; background:var(--bg); color:var(--text); }
     header { background:#111827; color:#fff; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-    header h1 { margin:0; font-size:18px; }
-    .container { max-width:860px; margin:20px auto; padding:0 16px 40px; }
+    header h1 { margin:0; font-size:18px; cursor:pointer; user-select:none; }
+    .container { max-width:960px; margin:20px auto; padding:0 16px 40px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:14px; }
     .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
     .between { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -25,20 +25,23 @@
     .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; background:#dbeafe; color:#1d4ed8; font-weight:600; }
     .badge.hot { background:#fef3c7; color:#b45309; }
     .badge.hidden { background:#fee2e2; color:#b91c1c; }
+    .badge.warn { background:#ffedd5; color:#c2410c; }
     .post { border:1px solid var(--border); border-radius:10px; padding:14px; margin-top:12px; background:#fff; }
     .reply { margin-left:22px; margin-top:8px; padding:10px; background:#f9fafb; border-left:3px solid #cbd5e1; border-radius:6px; }
     .err { color:var(--danger); font-size:13px; margin-top:6px; }
     .ok { color:#059669; font-size:13px; margin-top:6px; }
     .stats { font-size:13px; background:#eef2ff; color:#3730a3; padding:10px 12px; border-radius:8px; margin-bottom:12px; }
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; padding:16px; z-index:50; }
-    .modal { background:#fff; border-radius:12px; max-width:780px; width:100%; max-height:86vh; overflow:auto; padding:18px; }
-    table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+    .modal { background:#fff; border-radius:12px; max-width:980px; width:100%; max-height:88vh; overflow:auto; padding:18px; }
+    table { width:100%; border-collapse:collapse; font-size:12px; margin-top:8px; }
     th, td { border:1px solid var(--border); padding:6px 8px; text-align:left; vertical-align:top; }
+    .admin-reply-item { background:#f9fafb; border-radius:6px; padding:6px 8px; margin-top:6px; border:1px solid #e5e7eb; }
+    .admin-section { margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
   </style>
 </head>
 <body>
 <header>
-  <h1>留言板原型（登入版）</h1>
+  <h1 id="secretTitle">留言板原型（登入版）</h1>
   <div class="row">
     <span id="userLabel" class="muted" style="color:#d1d5db"></span>
     <button id="btnAdmin" class="secondary" style="display:none">開發者管理</button>
@@ -50,7 +53,7 @@
   <!-- 登入 / 註冊 -->
   <section id="authCard" class="card">
     <h2 style="margin-top:0;font-size:17px">登入或註冊</h2>
-    <p class="muted" style="margin-top:0">預設帳號：<b>demo</b> / <b>demo123</b>（登入名將顯示於留言上）</p>
+    <p class="muted" style="margin-top:0">請輸入用戶名與密碼登入；若尚無帳號，請先註冊新帳號（登入名將顯示於留言上；裝置、瀏覽器與 IP 等紀錄僅供開發者檢視）。</p>
     <div class="row">
       <div style="flex:1;min-width:160px"><input id="authUser" placeholder="用戶名" /></div>
       <div style="flex:1;min-width:160px"><input id="authPass" type="password" placeholder="密碼" /></div>
@@ -78,10 +81,9 @@
     <section class="card">
       <div class="between">
         <div class="row">
-          <button id="tabAll" class="active">全部（最新 100 則＋熱門前 30 不計上限）</button>
+          <button id="tabAll" class="active">全部</button>
           <button id="tabHot" class="secondary">熱門（依讚數排序）</button>
         </div>
-        <button id="btnSeed" class="ghost">測試：產生 115 則資料</button>
       </div>
       <div id="limitInfo" class="stats" style="margin-top:10px"></div>
       <div id="postList"></div>
@@ -93,11 +95,11 @@
 <div id="adminModal" class="modal-bg">
   <div class="modal">
     <div class="between">
-      <h2 style="margin:0;font-size:18px">開發者管理面板</h2>
+      <h2 style="margin:0;font-size:18px">開發者管理面板（僅開發者可見紀錄）</h2>
       <button id="closeAdmin" class="secondary">關閉</button>
     </div>
     <div id="adminAuth">
-      <p class="muted">請輸入管理密碼（預設 <b>admin123</b>，密碼不會保存在瀏覽器）</p>
+      <p class="muted">請輸入管理密碼（密碼不會保存在瀏覽器）</p>
       <div class="row">
         <input id="adminPassInput" type="password" placeholder="管理密碼" style="max-width:260px" />
         <button id="btnAdminLogin">進入面板</button>
@@ -108,21 +110,50 @@
       <div class="between">
         <div id="adminStats" class="muted"></div>
         <div class="row">
-          <button id="btnExport" class="ghost">匯出 JSON</button>
+          <button id="btnFilterAllPosts" class="active">全部留言</button>
+          <button id="btnFilterReported" class="ghost">僅看已舉報</button>
+          <button id="btnExportLogs" class="ghost">匯出留言/回覆紀錄</button>
+          <button id="btnExportUsers" class="ghost">匯出帳號密碼</button>
+          <button id="btnExport" class="secondary">匯出完整 JSON</button>
           <button id="btnResetAll" class="danger">清空重置</button>
         </div>
       </div>
-      <div id="adminTableWrap"></div>
+      <p class="muted" style="margin:8px 0 0">以下 IP、手機／裝置型號、瀏覽器、系統與帳號密碼僅於開發者管理面板與匯出資料中呈現，不會在一般公開留言區顯示。</p>
+
+      <div class="admin-section">
+        <h3 style="margin:0 0 6px;font-size:15px">留言與回覆管理（含舉報、時間與環境紀錄）</h3>
+        <div id="adminTableWrap"></div>
+      </div>
+
+      <div class="admin-section">
+        <h3 style="margin:0 0 6px;font-size:15px">已舉報項目總覽（主留言與回覆）</h3>
+        <div id="adminReportsWrap"></div>
+      </div>
+
+      <div class="admin-section">
+        <h3 style="margin:0 0 6px;font-size:15px">使用者帳號與密碼清單</h3>
+        <div id="adminUsersWrap"></div>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
-const KEY = 'msg_board_proto_v5';
-const ADMIN_PASS = 'admin123';
+const KEY = 'msg_board_proto_v13';
+const ADMIN_PASS = 'swc';
 let currentUser = null;
 let sortMode = 'all';
-let likedIds = JSON.parse(localStorage.getItem('liked_ids_v5') || '[]');
+let adminFilter = 'all';
+let likedIds = JSON.parse(localStorage.getItem('liked_ids_v13') || '[]');
+let cachedUADataModel = '';
+
+if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
+  navigator.userAgentData.getHighEntropyValues(['model', 'platform', 'platformVersion'])
+    .then(info => {
+      if (info && info.model) cachedUADataModel = info.model;
+    })
+    .catch(() => {});
+}
 
 function loadDB() {
   const raw = localStorage.getItem(KEY);
@@ -133,7 +164,7 @@ function loadDB() {
     return db;
   }
   const init = {
-    users: { demo: 'demo123' },
+    users: {},
     posts: [],
     postRateLog: [],
     replyRateLog: []
@@ -151,11 +182,46 @@ function similarity(a, b) {
   let inter = 0; set1.forEach(c => { if (set2.has(c)) inter++; });
   return inter / Math.max(set1.size, set2.size);
 }
+
+function detectBrowser(ua) {
+  if (/Edg\//i.test(ua)) return 'Edge ' + ((ua.match(/Edg\/([\d.]+)/i) || [])[1] || '');
+  if (/OPR\/|Opera/i.test(ua)) return 'Opera ' + ((ua.match(/(?:OPR|Opera)\/([\d.]+)/i) || [])[1] || '');
+  if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) return 'Chrome ' + ((ua.match(/Chrome\/([\d.]+)/i) || [])[1] || '');
+  if (/Firefox\//i.test(ua)) return 'Firefox ' + ((ua.match(/Firefox\/([\d.]+)/i) || [])[1] || '');
+  if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) return 'Safari ' + ((ua.match(/Version\/([\d.]+)/i) || [])[1] || '');
+  return '其他瀏覽器';
+}
+
+function detectOS(ua, platform) {
+  if (/iPhone/i.test(ua)) return 'iOS (iPhone)';
+  if (/iPad/i.test(ua)) return 'iPadOS';
+  if (/Android/i.test(ua)) return 'Android';
+  if (/Windows NT/i.test(ua)) return 'Windows';
+  if (/Mac OS X|Macintosh/i.test(ua)) return 'macOS';
+  if (/Linux/i.test(ua)) return 'Linux';
+  return platform || '未知系統';
+}
+
+function detectDeviceModel(ua) {
+  if (cachedUADataModel) return cachedUADataModel;
+  const androidMatch = ua.match(/Android[^;)]*;\s*([^;)]+)\s+Build\//i);
+  if (androidMatch && androidMatch[1]) return androidMatch[1].trim();
+  if (/iPhone/i.test(ua)) return 'iPhone（型號由瀏覽器隱藏）';
+  if (/iPad/i.test(ua)) return 'iPad（型號由瀏覽器隱藏）';
+  if (/Mobile/i.test(ua)) return '行動裝置（型號未公開）';
+  return '電腦／未提供型號';
+}
+
 function envInfo() {
+  const ua = navigator.userAgent || '';
+  const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '未知';
   return {
-    ua: navigator.userAgent,
-    platform: navigator.platform || '未知',
-    ip: '前端模擬(127.0.0.1)'
+    ip: '純前端無法取得真實 IP（需後端）',
+    deviceModel: detectDeviceModel(ua),
+    browser: detectBrowser(ua),
+    os: detectOS(ua, platform),
+    platform,
+    ua
   };
 }
 
@@ -238,8 +304,209 @@ function render() {
         <div class="between">
           <div>
             <strong>${escapeHtml(p.author)}</strong>
-            <span class="muted">・${nowStr(p.createdAt)}</span>
+            <span class="muted">・留言時間：${nowStr(p.createdAt)}</span>
             ${isHot ? '<span class="badge hot">熱門前 30</span>' : ''}
+          </div>
+          <div class="row">
+            <button class="secondary" onclick="likePost('${p.id}')" ${liked ? 'disabled' : ''}>👍 ${p.likes}</button>
+            <button class="ghost" onclick="reportItem('${p.id}', null)">舉報 (${p.reports.length}/5)</button>
+          </div>
+        </div>
+        <p style="white-space:pre-wrap;margin:10px 0">${escapeHtml(p.content)}</p>
+        <div>
+          ${p.replies.filter(r => !r.hidden).map(r => `
+            <div class="reply">
+              <div class="between">
+                <div><strong>${escapeHtml(r.author)}</strong> <span class="muted">・回覆時間：${nowStr(r.createdAt)}</span></div>
+                <button class="ghost" style="padding:3px 8px;font-size:12px" onclick="reportItem('${p.id}', '${r.id}')">舉報 (${r.reports.length}/5)</button>
+              </div>
+              <div style="margin-top:4px;white-space:pre-wrap">${escapeHtml(r.content)}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="row" style="margin-top:10px">
+          <input id="rep_${p.id}" maxlength="600" placeholder="新增回覆（最多 600 字，每分鐘限 2 次）" style="flex:1" />
+          <button class="secondary" onclick="addReply('${p.id}')">回覆</button>
+        </div>
+      </article>`;
+  }).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+window.likePost = (id) => {
+  if (likedIds.includes(id)) return;
+  const db = loadDB();
+  const p = db.posts.find(x => x.id === id);
+  if (!p) return;
+  p.likes++;
+  likedIds.push(id);
+  localStorage.setItem('liked_ids_v13', JSON.stringify(likedIds));
+  saveDB(db);
+  render();
+};
+
+window.addReply = (postId) => {
+  const inp = document.getElementById('rep_' + postId);
+  const content = inp.value.trim();
+  if (!content) return;
+  const db = loadDB();
+  const err = checkReplyRate(db);
+  if (err) { alert(err); return; }
+  const p = db.posts.find(x => x.id === postId);
+  if (!p) return;
+  p.replies.push({
+    id: 'r_' + Date.now() + Math.random().toString(36).slice(2, 6),
+    author: currentUser,
+    content,
+    createdAt: Date.now(),
+    reports: [],
+    hidden: false,
+    env: envInfo()
+  });
+  saveDB(db);
+  inp.value = '';
+  render();
+};
+
+window.reportItem = (postId, replyId) => {
+  const name = prompt('請輸入您的姓名（不核實身分，同一姓名只計 1 次）：');
+  if (!name || !name.trim()) return;
+  const key = normName(name);
+  const db = loadDB();
+  const p = db.posts.find(x => x.id === postId);
+  if (!p) return;
+  const target = replyId ? p.replies.find(r => r.id === replyId) : p;
+  if (!target) return;
+  if (!target.reports.includes(key)) {
+    target.reports.push(key);
+    if (target.reports.length >= 5) {
+      target.hidden = true;
+      target.hiddenReason = 'report';
+    }
+    saveDB(db);
+    render();
+  }
+};
+
+document.getElementById('postInput').oninput = (e) => {
+  document.getElementById('charCount').textContent = `${e.target.value.length} / 600`;
+};
+
+document.getElementById('btnPost').onclick = () => {
+  const el = document.getElementById('postInput');
+  const msg = document.getElementById('postMsg');
+  const content = el.value.trim();
+  if (!content) { msg.className = 'err'; msg.textContent = '請輸入內容。'; return; }
+  const db = loadDB();
+  const err = checkPostRate(db);
+  if (err) { msg.className = 'err'; msg.textContent = err; return; }
+  const isDup = cleanupAndCheckDup(db, content);
+  db.posts.unshift({
+    id: 'p_' + Date.now() + Math.random().toString(36).slice(2, 6),
+    author: currentUser,
+    content,
+    createdAt: Date.now(),
+    likes: 0,
+    replies: [],
+    reports: [],
+    hidden: isDup,
+    hiddenReason: isDup ? 'dup' : null,
+    env: envInfo()
+  });
+  saveDB(db);
+  el.value = '';
+  document.getElementById('charCount').textContent = '0 / 600';
+  msg.className = isDup ? 'err' : 'ok';
+  msg.textContent = isDup ? '偵測到 5 分鐘內相似重複內容，已自動隱藏該副本。' : '留言已發布。';
+  render();
+};
+
+document.getElementById('tabAll').onclick = () => {
+  sortMode = 'all';
+  document.getElementById('tabAll').className = 'active';
+  document.getElementById('tabHot').className = 'secondary';
+  render();
+};
+document.getElementById('tabHot').onclick = () => {
+  sortMode = 'hot';
+  document.getElementById('tabHot').className = 'active';
+  document.getElementById('tabAll').className = 'secondary';
+  render();
+};
+
+function enterApp(user) {
+  currentUser = user;
+  document.getElementById('authCard').style.display = 'none';
+  document.getElementById('appArea').style.display = 'block';
+  document.getElementById('btnLogout').style.display = 'inline-block';
+  document.getElementById('userLabel').textContent = `已登入：${user}`;
+  render();
+}
+document.getElementById('btnLogin').onclick = () => {
+  const u = document.getElementById('authUser').value.trim();
+  const p = document.getElementById('authPass').value;
+  const db = loadDB();
+  if (db.users[u] && db.users[u] === p) {
+    document.getElementById('authMsg').textContent = '';
+    enterApp(u);
+  } else {
+    document.getElementById('authMsg').textContent = '用戶名或密碼錯誤。';
+  }
+};
+document.getElementById('btnRegister').onclick = () => {
+  const u = document.getElementById('authUser').value.trim();
+  const p = document.getElementById('authPass').value;
+  if (!u || !p) { document.getElementById('authMsg').textContent = '請輸入用戶名與密碼。'; return; }
+  const db = loadDB();
+  if (db.users[u]) { document.getElementById('authMsg').textContent = '此用戶名已存在。'; return; }
+  db.users[u] = p;
+  saveDB(db);
+  enterApp(u);
+};
+document.getElementById('btnLogout').onclick = () => {
+  currentUser = null;
+  document.getElementById('authCard').style.display = 'block';
+  document.getElementById('appArea').style.display = 'none';
+  document.getElementById('btnLogout').style.display = 'none';
+  document.getElementById('userLabel').textContent = '';
+};
+
+function openAdminModal() {
+  document.getElementById('adminModal').style.display = 'flex';
+  document.getElementById('adminAuth').style.display = 'block';
+  document.getElementById('adminContent').style.display = 'none';
+  document.getElementById('adminPassInput').value = '';
+  document.getElementById('adminAuthMsg').textContent = '';
+  setTimeout(() => document.getElementById('adminPassInput').focus(), 20);
+}
+let titleClicks = 0;
+let clickTimer = null;
+document.getElementById('secretTitle').addEventListener('click', () => {
+  titleClicks++;
+  clearTimeout(clickTimer);
+  if (titleClicks >= 5) {
+    titleClicks = 0;
+    openAdminModal();
+  } else {
+    clickTimer = setTimeout(() => { titleClicks = 0; }, 2000);
+  }
+});
+if (new URLSearchParams(location.search).get('admin') === '1') {
+  document.getElementById('btnAdmin').style.display = 'inline-block';
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    openAdminModal();
+  }
+});
+
+document.getElementById('btnAdmin').onclick = openAdminModal;
+document.getElementById('closeAdmin').onclick = () => {
+  document.getElementB       ${isHot ? '<span class="badge hot">熱門前 30</span>' : ''}
           </div>
           <div class="row">
             <button class="secondary" onclick="likePost('${p.id}')" ${liked ? 'disabled' : ''}>👍 ${p.likes}</button>
